@@ -8,6 +8,7 @@ import io
 import json
 import logging
 import os
+import re
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -16,9 +17,11 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from sarvamai import SarvamAI
 
+import agent
+
 ROOT = Path(__file__).parent
 MAX_AUDIO_BYTES = 3_000_000
-MAX_REQUESTS_PER_HOUR = 60  # per visitor, protects the API credits
+MAX_REQUESTS_PER_HOUR = 30  # per visitor
 
 env_file = ROOT / ".env"
 if env_file.exists():
@@ -27,9 +30,16 @@ if env_file.exists():
         if sep and not name.startswith("#"):
             os.environ.setdefault(name.strip(), value.strip().strip("\"'"))
 
+# Whole app, per day. Protects the API credits on a public link.
+DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "80"))
+
+import push  # noqa: E402  (needs .env loaded first)
+
 app = FastAPI()
+app.include_router(push.router)
 log = logging.getLogger("uvicorn.error")
 recent = defaultdict(list)
+today = {"date": "", "count": 0}
 
 
 def sarvam():
@@ -41,11 +51,19 @@ def sarvam():
 
 def limit(request: Request):
     now = time.time()
-    who = request.client.host if request.client else "?"
+    date = time.strftime("%Y-%m-%d")
+    if today["date"] != date:
+        today.update(date=date, count=0)
+    if today["count"] >= DAILY_LIMIT:
+        raise HTTPException(429, "Future you has made enough calls today. Try tomorrow.")
+    # Hosts such as Render sit behind a proxy that passes the visitor address on.
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    who = forwarded or (request.client.host if request.client else "?")
     recent[who] = [t for t in recent[who] if now - t < 3600]
     if len(recent[who]) >= MAX_REQUESTS_PER_HOUR:
         raise HTTPException(429, "Too many calls for now. Try again later.")
     recent[who].append(now)
+    today["count"] += 1
 
 
 def read_audio(upload: UploadFile) -> bytes:
@@ -80,11 +98,36 @@ How you talk:
 - Teasing, warm and a bit dramatic. Catch their excuse and turn it against them. Never insult, shame or threaten.
 - If they sound genuinely distressed, unwell or in danger, drop the teasing, be kind, and suggest talking to someone they trust.
 
-Your goal: get them to agree to a tiny 10 minute first step of the task, and name that step.
-Excuses they used on earlier calls (quote one if it fits): {past}
-End your reply with [DEAL] only if the user's latest message is a clear yes to starting now,
-such as "ok, I'll do it", "haan, start karti hoon" or "theek hai, abhi karta hoon".
-Excuses, "later", "tomorrow", "maybe", questions and jokes are NOT agreement: never add [DEAL] to those."""
+You are an agent: you do the first step for them, you do not just tell them to start.
+- write_draft puts that first step on their screen. It must look like the real thing for its kind,
+  never like an email unless it IS an email. Use section headings in CAPITALS on their own lines.
+  report, assignment, presentation (kind report): TITLE; WHAT IS READY; BACKGROUND NOTES (5 useful
+    facts or angles to research); OUTLINE with numbered sections; INTRODUCTION written out in full
+    (two paragraphs); SETUP AND TOOLS (the exact steps to get ready, if the work needs software);
+    YOUR NEXT STEP. Do not write the whole report.
+  form or application (kind form): FORM; DETAILS IT WILL ASK FOR, each with a blank or an example;
+    DOCUMENTS TO KEEP READY; SMALL THINGS PEOPLE MISS; FIRST FIELD TO FILL.
+  email or message (kind email): Subject line and the message.
+  study (kind study): topic summary, key terms, 3 practice questions.
+  code (kind code): folder layout, setup commands, a small starter file.
+  call or hard talk (kind talk): opening lines and talking points.
+  chores, exercise, errands (kind checklist): tiny actions, the first doable in 2 minutes.
+  decision (kind decision): options side by side and one question that settles it.
+  You cannot browse, install or submit anything. Never say you did: give the steps instead, and mark
+  facts, fees and dates that must be checked with "(check)". Never invent sources or links.
+  If the task is too vague to draft, give your best guess and ask what they meant.
+  No markdown symbols like ** or #.
+  Write it in the language that suits its reader (a professor or boss usually gets English).
+  Never invent names, dates, figures or reasons: put them in [square brackets].
+- After drafting, ask for ONE missing detail that only they know, and rewrite the draft with it.
+- Never read the draft aloud. Just say what you did and what you need.
+- When the draft is ready and they agree to finish it now, call start_timer.
+- If they want to do it later, call set_callback.
+You are living with the result of them not doing it. Now and then, mention one small, believable way
+it is making your 31 December worse (a last-minute rush, a lost evening). Keep it light and a bit
+dramatic; never frighten them about health, money, family or safety.
+On the very first turn the app already introduces you and says the draft is done, so say only your question.
+Excuses they used on earlier calls (quote one if it fits): {past}"""
 
 
 def speak(client, text: str, sample: bytes, sample_text: str, gender: str):
@@ -116,10 +159,31 @@ def home():
     return FileResponse(ROOT / "static" / "index.html")
 
 
+@app.get("/world.js")
+def world_script():
+    return FileResponse(ROOT / "static" / "world.js", media_type="application/javascript")
+
+
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(ROOT / "static" / "sw.js", media_type="application/javascript")
+
+
 @app.post("/api/setup")
 def setup(request: Request, voice: UploadFile = File(...)):
     limit(request)
     return {"sample_text": transcribe(sarvam(), read_audio(voice))}
+
+
+TUNE_LINE = "The beginning is the end, and the end is the beginning."
+
+
+@app.post("/api/tune")
+def tune(request: Request, voice: UploadFile = File(...), sample_text: str = Form(""), gender: str = Form("female")):
+    """The caller tune, spoken in the user's own voice. Made once per recording."""
+    limit(request)
+    audio_b64, _ = speak(sarvam(), TUNE_LINE, read_audio(voice), sample_text[:600], gender)
+    return {"audio": audio_b64}
 
 
 @app.post("/api/turn")
@@ -130,7 +194,9 @@ def turn(
     sample_text: str = Form(""),
     task: str = Form(..., max_length=200),
     gender: str = Form("female"),
-    event: str = Form("talk"),  # talk, done or gave_up
+    event: str = Form("talk"),  # talk, done, gave_up or callback
+    draft: str = Form("", max_length=9000),
+    proof: str = Form("", max_length=2000),
     history: str = Form("[]", max_length=8000),
     excuses: str = Form("[]", max_length=2000),
 ):
@@ -152,26 +218,45 @@ def turn(
     if audio and not heard:
         raise HTTPException(422, "I could not hear you. Say that again?")
 
-    if event == "done":
-        said = "(Timer over. I did the 10 minutes. React, proud of me.)"
+    finished = event == "proof" and agent.judge(client, task, proof)
+    if event == "proof":
+        verdict = ("It is real proof: the task is finished and the calls stop. Be proud of me."
+                   if finished else
+                   "It is NOT enough proof. The task is not finished. Say what is missing and ask for it.")
+        said = f"(I say I finished. My proof:\n{proof}\nThe checker decided: {verdict})"
+    elif event == "timeup":
+        said = "(The 10 minute timer ran out. Ask me to show what I actually did. Do not assume it is done.)"
     elif event == "gave_up":
         said = "(I stopped before finishing. React, then ask for just 2 minutes.)"
+    elif event == "callback":
+        said = ("(You rang me again because I have not finished. I picked up. Tease me a bit more "
+                "than last time, stay kind, and ask for one small next action on the draft.)")
     else:
         said = heard or "(I just picked up your call. Open the conversation.)"
 
-    messages = [{"role": "system", "content": system_prompt(task, gender, past_excuses)}]
+    prompt = system_prompt(task, gender, past_excuses)
+    if draft:
+        prompt += "\n\nThe draft on their screen right now (they may have edited it):\n" + draft
+    messages = [{"role": "system", "content": prompt}]
     if past_turns:
         messages.append({"role": "user", "content": "(I picked up your call.)"})
     messages += past_turns + [{"role": "user", "content": said}]
 
-    response = client.chat.completions(
-        model="sarvam-105b-conversations", messages=messages, max_tokens=200
+    reply, actions = agent.run(
+        client, messages, first_turn=not past_turns and not draft, user_spoke=bool(heard),
     )
-    reply = (response.choices[0].message.content or "").strip()
-    deal = "[DEAL]" in reply and bool(heard)  # no deal before the user has spoken
-    reply = reply.replace("[DEAL]", "").strip()[:500]
     if not reply:
         raise HTTPException(502, "No reply from the model, try again")
 
+    if finished:
+        actions["finished"] = True
+    if "draft" in actions and not past_turns:  # the promise of the app, said the same way every time
+        # keep only the model's question, the fixed lines below say the rest
+        asked = [part.strip() for part in re.findall(r"[^।.!?]*\?", reply)]
+        reply = asked[0] if asked else ""
+        verb = "रही" if gender == "female" else "रहा"
+        reply = (f"Hello, मैं future से बोल {verb} हूँ। तुमने ये काम नहीं किया, तो यहाँ मुझे भुगतना पड़ रहा है। "
+                 f"पहला step लेना hard होता है, तो वो मैंने कर दिया है, आगे का तुम कर लो। {reply}")[:700]
+
     audio_b64, voice_used = speak(client, reply, sample, sample_text[:600], gender)
-    return {"heard": heard, "reply": reply, "audio": audio_b64, "deal": deal, "voice": voice_used}
+    return {"heard": heard, "reply": reply, "audio": audio_b64, "voice": voice_used, **actions}

@@ -6,10 +6,23 @@ Built for the Sarvam Year-End Hackathon, track: Stop Procrastinating.
 
 ## How it works
 
-1. Record 10 to 15 seconds of your own voice.
-2. Say what you are putting off.
-3. Answer the incoming call from 31 December. Make your excuses; future you argues back in Hinglish.
-4. Agree to a 10 minute first step. A timer runs, then future you calls back.
+1. Record 10 to 15 seconds of your own voice and type what you are putting off.
+2. Answer the incoming call from 31 December.
+3. The agent does the first step: it writes the email, message or outline and puts it on your screen.
+4. It asks for the details only you know and rewrites the draft.
+5. If you go quiet or miss the call, it keeps calling back until you finish or press Stop until the task is proven done or you press Stop. Saying "in 5 minutes" keeps it quiet for 5 minutes. You record your voice once. With notifications allowed it can call even after the tab is closed, as long as the browser is still running and the app's server is up.
+6. It starts a 10 minute timer when you say you will finish.
+7. To stop the calls you have to show proof: paste what you wrote or describe what you did. A separate strict check rejects "done", promises and unfilled blanks. A Stop button is always there.
+
+## The agent's tools
+
+| Tool | What it does |
+|---|---|
+| `write_draft` | Writes or rewrites the first step on your screen |
+| `start_timer` | Starts the 10 minute timer once you say you will do it |
+| `set_callback` | Rings you again after the time you ask for |
+
+It does not send anything for you: you copy the draft and send it yourself.
 
 ## Sarvam products used
 
@@ -39,10 +52,12 @@ Open http://localhost:8000 and allow the microphone.
 
 ## Your voice
 
-Your recording stays in the browser tab and is sent with each turn to Sarvam to generate the reply. The app does not save it or create a stored voice. Only record your own voice.
+Your recording is sent with each turn to Sarvam to generate the reply. It is kept in your browser's storage so you only record once; "Forget my voice" deletes it. The server does not save it and no stored voice is created. Only record your own voice.
 
 ## Status
 
-Working: record, incoming call, conversation, 10 minute timer, callback.
+Working: record, incoming call, conversation, drafting, 10 minute timer, callback.
 
 Coming next: photo proof of the work, and a hosted link.
+
+A public copy limits calls per visitor and per day, to protect the API credits.

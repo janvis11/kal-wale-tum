@@ -6,3 +6,4 @@ my_voice.*
 *.m4a
 __pycache__/
 .claude/
+vapid_private.pem

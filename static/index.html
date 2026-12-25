@@ -4,84 +4,168 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kal Wale Tum</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
 <style>
+  :root { --void:#030607; --line:#8fb3ad33; --text:#dbe5e1; --dim:#7e948f; --amber:#e3a857; --blood:#a8382f;
+          --serif:"Cormorant Garamond", Georgia, serif; --sans:"Inter", system-ui, "Nirmala UI", sans-serif; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, sans-serif; background: #0d0b14; color: #f4f1ff; }
-  main { max-width: 420px; margin: 0 auto; padding: 28px 20px; min-height: 100vh; display: flex; flex-direction: column; gap: 16px; }
-  section { display: flex; flex-direction: column; gap: 16px; }
+  body { margin: 0; min-height: 100vh; background: var(--void); color: var(--text); font: 15px/1.55 var(--sans); }
+  #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; }
+  main { position: relative; z-index: 1; min-height: 100vh; display: grid; grid-template-columns: 1fr minmax(0, 430px); gap: 40px; padding: 32px 5vw; align-items: center; }
+  #stage { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+  header { text-align: center; }
+  h1 { margin: 0; font: 500 clamp(30px, 4.6vw, 62px)/1.1 var(--serif); letter-spacing: .32em; text-transform: uppercase; text-shadow: 0 0 28px #000; }
+  header span { display: block; margin-top: 8px; color: var(--amber); font: italic 500 clamp(15px, 1.6vw, 21px)/1.4 var(--serif); letter-spacing: .06em; }
+  .console { background: #05090bd9; border: 1px solid var(--line); padding: 24px; backdrop-filter: blur(10px); box-shadow: 0 30px 80px #000c; }
+  section { display: flex; flex-direction: column; gap: 14px; animation: rise .7s ease both; }
   section[hidden] { display: none; }
-  h1 { margin: 0; font-size: 32px; }
-  p { margin: 0; color: #b9b3d1; line-height: 1.5; }
-  input[type=text], select { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #38324f; background: #171324; color: inherit; font-size: 16px; }
-  label.check { display: flex; gap: 10px; align-items: flex-start; color: #b9b3d1; }
-  button { padding: 16px; border: 0; border-radius: 14px; font-size: 17px; font-weight: 600; cursor: pointer; background: #7c5cff; color: #fff; }
-  button.ghost { background: #231d36; }
-  button.green { background: #1faa59; }
-  button.red { background: #d93a4a; }
-  button:disabled { opacity: .4; cursor: default; }
-  .center { text-align: center; align-items: stretch; }
-  .avatar { width: 120px; height: 120px; margin: 24px auto 0; border-radius: 50%; background: linear-gradient(135deg, #7c5cff, #ff5c9a); display: grid; place-items: center; font-size: 36px; font-weight: 700; }
-  .ringing .avatar { animation: pulse 1s infinite; }
-  @keyframes pulse { 50% { transform: scale(1.1); box-shadow: 0 0 0 18px #7c5cff22; } }
-  #log { display: flex; flex-direction: column; gap: 10px; max-height: 40vh; overflow-y: auto; text-align: left; }
-  #log div { padding: 12px 14px; border-radius: 14px; background: #1b1629; line-height: 1.5; }
-  #log div.me { background: #2d2352; margin-left: 40px; }
-  #clock { font-size: 72px; font-variant-numeric: tabular-nums; text-align: center; }
-  #status { min-height: 24px; text-align: center; color: #ffd36b; }
+  #draft { margin-top: 18px; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); filter: blur(6px); } }
+  h2 { margin: 0; font: 600 27px var(--serif); letter-spacing: .06em; }
+  p { margin: 0; color: var(--dim); }
+  .step { display: flex; gap: 12px; align-items: center; }
+  .step b { font: 500 22px var(--serif); color: var(--amber); border-bottom: 1px solid var(--amber); min-width: 20px; text-align: center; }
+  input[type=text], select, textarea { width: 100%; padding: 12px 2px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); font: 15px var(--sans); }
+  select option { background: #0b1214; }
+  textarea { padding: 12px; border: 1px solid var(--line); line-height: 1.6; resize: vertical; }
+  label.check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--dim); }
+  input[type=checkbox] { accent-color: var(--amber); margin-top: 4px; }
+  button { font: 500 12px var(--sans); letter-spacing: .28em; text-transform: uppercase; padding: 15px; border: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); cursor: pointer; transition: .3s; }
+  button:hover:not(:disabled) { border-color: var(--amber); color: var(--amber); box-shadow: 0 0 24px #e3a85733; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+  button.primary, button.green { border-color: var(--amber); color: var(--amber); }
+  button.plain { color: var(--dim); }
+  button:disabled { opacity: .35; cursor: default; }
+  #log { display: flex; flex-direction: column; gap: 12px; max-height: 30vh; overflow-y: auto; }
+  #log div { padding: 2px 0 2px 14px; border-left: 1px solid var(--amber); margin-right: 30px; animation: rise .6s ease both; }
+  #log div.me { border-left: 0; border-right: 1px solid var(--dim); padding: 2px 14px 2px 0; margin: 0 0 0 30px; text-align: right; color: var(--dim); }
+  .promise { border-left: 2px solid var(--blood); padding-left: 14px; color: var(--amber); font: italic 500 19px/1.4 var(--serif); }
+  #pushState { font-size: 13px; color: var(--dim); }
+  #draftKind { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--dim); }
+  #draftText { background: #e9e3d3; color: #1c2020; font: 15px/1.7 var(--serif); font-weight: 600; border: 0; box-shadow: 0 10px 30px #000a; padding: 20px; }
+  #clock { font: 500 76px var(--serif); text-align: center; font-variant-numeric: tabular-nums; }
+  #bar { display: none; }
+  #status { min-height: 22px; text-align: center; color: var(--amber); margin-top: 14px; font-size: 13px; }
+  #stop { display: block; margin: 8px auto 0; }
+  #stop[hidden] { display: none; }
+  @media (max-width: 820px) { main { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 18px 14px; align-content: start; }
+    #stage { height: 46vh; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  @media (min-width: 821px) {
+    body { overflow: hidden; }
+    main { height: 100vh; height: 100dvh; min-height: 0; padding: 20px 4vw; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+    #stage { min-height: 0; }
+    main > div:last-child { display: flex; flex-direction: column; justify-content: safe center; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8fb3ad44 transparent; }
+    .console, #status, #stop { flex-shrink: 0; }
+    .console { padding: 18px 22px; }
+    .console section { gap: 10px; }
+    input[type=text], select { padding: 8px 2px; }
+    button { padding: 11px; }
+    #draftText { height: 38vh; }
+    #status { margin-top: 8px; }
+  }
 </style>
 </head>
 <body>
+<canvas id="scene" role="img" aria-label="A miniature under glass: a room, a pine forest, a glowing cave and a clock tower, reflected in black water"></canvas>
 <main>
-  <section id="setup">
-    <h1>Kal Wale Tum</h1>
-    <p>Your future self calls you, in your own voice, until you start the thing you are avoiding.</p>
-    <p>1. Record 10 to 15 seconds, talking the way you normally do.</p>
-    <button id="sample" class="ghost">Record my voice</button>
-    <p>2. What are you putting off?</p>
-    <input type="text" id="task" maxlength="200" placeholder="My project report">
-    <select id="gender" aria-label="Future you speaks as">
-      <option value="female">Future me is a woman</option>
-      <option value="male">Future me is a man</option>
-    </select>
-    <label class="check"><input type="checkbox" id="consent"> This is my own voice, and I agree to it being cloned for this call.</label>
-    <button id="start" disabled>Call me from the future</button>
-  </section>
+  <div id="stage">
+    <header><h1>Kal Wale Tum</h1><span id="tag">The beginning is the end, and the end is the beginning</span></header>
+  </div>
+  <div>
+  <div class="console">
 
-  <section id="ring" class="center ringing" hidden>
-    <div class="avatar">31/12</div>
-    <h1>Tum</h1>
-    <p>31 December se incoming call</p>
-    <button id="answer" class="green">Answer</button>
-  </section>
+    <section id="setup">
+      <p>Putting something off? Future you does the first step for you, then calls in your own voice to get it finished.</p>
+      <div class="step"><b>1</b> Record 10 to 15 seconds, the way you normally talk.</div>
+      <button id="sample" class="plain">Record my voice</button>
+      <div class="step"><b>2</b> What are you putting off?</div>
+      <input type="text" id="task" maxlength="200" placeholder="Anything: report, a call, gym, taxes..." aria-label="Task you are putting off">
+      <select id="gender" aria-label="Future you speaks as">
+        <option value="female">Future me is a woman</option>
+        <option value="male">Future me is a man</option>
+      </select>
+      <select id="every" aria-label="How often future you calls until you finish">
+        <option value="1" selected>Keep calling every 1 minute</option>
+        <option value="5">Keep calling every 5 minutes</option>
+        <option value="15">Keep calling every 15 minutes</option>
+        <option value="30">Keep calling every 30 minutes</option>
+      </select>
+      <label class="check"><input type="checkbox" id="consent"> This is my own voice, and I agree to it being cloned for this call.</label>
+      <button id="start" class="primary" disabled>Call me from the future</button>
+      <button id="forget" class="plain" type="button" hidden>Forget my voice</button>
+      <div id="pushState" role="status"></div>
+    </section>
 
-  <section id="call" class="center" hidden>
-    <div class="avatar">31/12</div>
-    <div id="log" aria-live="polite"></div>
-    <button id="talk">Tap to talk</button>
-    <button id="go" class="green" hidden>Start my 10 minutes</button>
-    <button id="hang" class="red">End call</button>
-  </section>
+    <section id="ring" hidden>
+      <h2>Incoming call: Tum</h2>
+      <p>31 December se. Tumne nahi kiya, toh yahan bhugatna pad raha hai.</p>
+      <button id="answer" class="green">Answer</button>
+      <button id="later" class="plain">Not now</button>
+    </section>
 
-  <section id="timer" class="center" hidden>
-    <p>Do the first step now. Future you is waiting.</p>
-    <div id="clock">10:00</div>
-    <button id="done" class="green">I did it</button>
-    <button id="quit" class="ghost">I give up</button>
-  </section>
+    <section id="call" hidden>
+      <div id="log" aria-live="polite"></div>
+      <button id="talk">Tap to talk</button>
+      <button id="go" class="green" hidden>Start my 10 minutes</button>
+      <button id="hang" class="plain">End call</button>
+    </section>
 
+    <section id="idle" hidden>
+      <h2>Missed you</h2>
+      <p>Future you will ring again until this is done. Keep this tab open.</p>
+      <button id="now">Talk now</button>
+      <button id="finished" class="green">I finished it</button>
+    </section>
+
+    <section id="proof" hidden>
+      <h2>Show future you</h2>
+      <p>Paste what you wrote or sent, or describe exactly what you did. "Done" is not enough.</p>
+      <textarea id="proofText" rows="5" maxlength="2000" aria-label="Proof that you did it"></textarea>
+      <button id="submitProof" class="green">Send proof</button>
+      <button id="notYet" class="plain">Not finished yet</button>
+    </section>
+
+    <section id="timer" hidden>
+      <p>Do the first step now. Future you is waiting.</p>
+      <div id="clock">10:00</div>
+      <div id="bar" aria-hidden="true"></div>
+      <button id="done" class="green">I did it, check me</button>
+      <button id="quit" class="plain">I give up</button>
+    </section>
+
+    <section id="draft" hidden>
+      <p class="promise">I know, first step lena bada hard hota hai. Toh maine kar diya, aage ka tum kar lo.</p>
+      <div id="draftKind"></div>
+      <h2 id="draftTitle">Draft</h2>
+      <textarea id="draftText" rows="18" aria-label="Your first step"></textarea>
+      <button id="copy" class="plain">Copy</button>
+    </section>
+  </div>
   <div id="status" role="status"></div>
+  <button id="stop" class="plain" hidden>Stop calling me</button>
+  </div>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
-const player = new Audio();
+const player = new Audio(), callerTune = new Audio();
 let voice = null, sampleText = "", history = [], recorder = null, countdown = null, ringer = null;
+let screen = "setup", thinking = false, callback = null, event_ = "talk";
 
+/* ---------- app ---------- */
 const say = text => { $("status").textContent = text; };
-const show = id => document.querySelectorAll("section").forEach(s => { s.hidden = s.id !== id; });
+const show = id => {
+  screen = id;
+  document.querySelector("main > div:last-child").scrollTop = 0;
+  document.querySelectorAll("section:not(#draft)").forEach(s => { s.hidden = s.id !== id; });
+  $("draft").hidden = !($("draftText").value && ["call", "timer", "idle", "proof"].includes(id));
+};
 const excuses = () => JSON.parse(localStorage.getItem("excuses") || "[]");
 const ready = () => { $("start").disabled = !(voice && $("task").value.trim() && $("consent").checked); };
 $("task").oninput = $("consent").onchange = ready;
+for (let i = 0; i < 20; i++) $("bar").append(document.createElement("i"));
 
 // Browsers record webm or mp4, so convert to mono 16-bit WAV with a steady volume.
 async function toWav(blob) {
@@ -149,8 +233,17 @@ $("sample").onclick = () => toggleRecording($("sample"), 15, async ({ wav, secon
   form.append("voice", wav, "voice.wav");
   sampleText = (await api("/api/setup", form)).sample_text;
   voice = wav;
+  voiceData = await new Promise(done => { const reader = new FileReader(); reader.onload = () => done(reader.result); reader.readAsDataURL(wav); });
   $("sample").textContent = "Voice saved. Record again";
-  say(""); ready();
+  say("Making your caller tune...");
+  callerTune.removeAttribute("src");
+  const tuneForm = new FormData();
+  tuneForm.append("voice", wav, "voice.wav");
+  tuneForm.append("sample_text", sampleText);
+  tuneForm.append("gender", $("gender").value);
+  try { callerTune.src = "data:audio/wav;base64," + (await api("/api/tune", tuneForm)).audio; }
+  catch { /* without it the phone still rings with the drone */ }
+  say(""); saveProfile(); ready();
 });
 
 function addLine(text, mine) {
@@ -169,9 +262,12 @@ async function turn(event, audio) {
   form.append("task", $("task").value.trim());
   form.append("gender", $("gender").value);
   form.append("event", event);
+  if (event === "proof") form.append("proof", $("proofText").value.trim());
+  form.append("draft", $("draftText").value.slice(0, 8500));
   form.append("history", JSON.stringify(history.slice(-12)));
   form.append("excuses", JSON.stringify(excuses()));
   $("talk").disabled = true;
+  thinking = true;
   say("Future you is thinking...");
   try {
     const result = await api("/api/turn", form);
@@ -182,58 +278,286 @@ async function turn(event, audio) {
     }
     addLine(result.reply, false);
     history.push({ role: "assistant", content: result.reply });
-    if (result.deal && event === "talk") $("go").hidden = false;
+    if (result.draft) {
+      $("draftTitle").textContent = result.draft.title;
+      $("draftKind").textContent = result.draft.kind ? result.draft.kind + " starter" : "";
+      $("draftText").value = result.draft.text;
+      $("draft").hidden = false;
+    }
+    if (result.timer) $("go").hidden = false;
     say(result.voice === "bulbul" ? "Using a backup voice." : "");
+    if (result.callback_minutes) {
+      promisedUntil = Date.now() + result.callback_minutes * 60000;
+      say(`Okay. Future you stays quiet for ${result.callback_minutes} min, then calls again.`);
+    }
+    // Silence after this turn means another call. Finishing the task ends the calls.
+    if (result.finished) { stopCalls(); say("Done, and proven. Future you says thank you."); }
+    else if (screen !== "timer") callLater(result.callback_minutes);
     player.src = "data:audio/wav;base64," + result.audio;
     await player.play().catch(() => say("Tap the page to allow sound."));
   } catch (error) {
     say(error.message);
   } finally {
+    thinking = false;
     $("talk").disabled = false;
   }
 }
 
+// One audio context, unlocked by the first click, so later calls can ring on their own.
+let speaker = null, missed = null, blink = null, attempts = 0, calling = false;
+const MAX_CALLS = 720; // all day: it stops when the task is proven or you press Stop
+let promisedUntil = 0, lastRing = 0; // "I will do it in 5 minutes" keeps the phone quiet until then
+
 function ring() {
-  const context = new AudioContext();
-  const beep = () => {
-    const tone = context.createOscillator(), volume = context.createGain();
-    tone.frequency.value = 480;
-    volume.gain.value = 0.15;
-    tone.connect(volume).connect(context.destination);
-    tone.start();
-    tone.stop(context.currentTime + 0.8);
+  speaker = speaker || new AudioContext();
+  speaker.resume();
+  const note = (frequency, at) => {
+    const tone = speaker.createOscillator(), volume = speaker.createGain();
+    tone.type = "sine";
+    tone.frequency.value = frequency;
+    volume.gain.value = 0.07;
+    tone.connect(volume).connect(speaker.destination);
+    tone.start(speaker.currentTime + at);
+    tone.stop(speaker.currentTime + at + 0.14);
   };
-  beep();
-  const loop = setInterval(beep, 1600);
-  return () => { clearInterval(loop); context.close(); };
+  const tune = () => [220, 262, 208, 262].forEach((f, i) => note(f, i * 0.28));
+  tune();
+  const loop = setInterval(tune, 2000);
+  // the line, in your own voice, over the drone, again and again until you pick up
+  let again = null;
+  const speakLine = () => { if (callerTune.src) { callerTune.currentTime = 0; callerTune.play().catch(() => {}); } };
+  callerTune.onended = () => { again = setTimeout(speakLine, 1200); };
+  speakLine();
+  let alert = null;
+  if (document.hidden && window.Notification && Notification.permission === "granted") {
+    try {
+      alert = new Notification("Tum (31 Dec) is calling", { body: "Tumne nahi kiya, toh yahan bhugatna pad raha hai.", requireInteraction: true, tag: "kal-wale-tum", renotify: true });
+      alert.onclick = () => { window.focus(); alert.close(); };
+    } catch { /* some phones do not allow this */ }
+  }
+  blink = setInterval(() => { document.title = document.title.startsWith("Kal") ? "📞 Tum is calling!" : "Kal Wale Tum"; }, 800);
+  return () => { clearInterval(loop); clearInterval(blink); clearTimeout(again); callerTune.onended = null; callerTune.pause(); document.title = "Kal Wale Tum"; if (alert) alert.close(); };
 }
 
-$("start").onclick = () => { history = []; $("log").replaceChildren(); $("go").hidden = true; show("ring"); ringer = ring(); };
-$("answer").onclick = () => { ringer(); show("call"); turn("talk"); };
-$("talk").onclick = () => toggleRecording($("talk"), 25, ({ wav }) => turn("talk", wav));
-$("hang").onclick = () => { if (recorder) { recorder.onstop = null; recorder.stream.getTracks().forEach(t => t.stop()); recorder.stop(); recorder = null; $("talk").textContent = "Tap to talk"; } player.pause(); say(""); show("setup"); };
+function quiet() {
+  clearTimeout(missed);
+  if (ringer) { ringer(); ringer = null; }
+}
+
+function callLater(minutes) {
+  if (!calling) return;
+  clearTimeout(callback);
+  const wait = Math.max(minutes || Number($("every").value), (promisedUntil - Date.now()) / 60000);
+  callback = setTimeout(ringBack, wait * 60000);
+  // The server push is a backup for a closed tab, so it is due a little after the page's own timer.
+  pushLater(wait * 60 + 45);
+  saveSession();
+}
+
+/* ---------- calls after the tab is closed ---------- */
+let subscription = null, pushFresh = false;
+
+const pushState = text => { $("pushState").textContent = text; };
+
+async function subscribePush() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !window.Notification) {
+    pushState("This browser cannot call you once the tab is closed. Use Chrome or Edge."); return false;
+  }
+  try {
+    if (Notification.permission === "default") await Notification.requestPermission();
+    if (Notification.permission !== "granted") {
+      pushState("Closed-tab calls are OFF: notifications are not allowed. Click the icon left of the address, set Notifications to Allow, then reload.");
+      return false;
+    }
+    const registration = await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.ready;
+    const { key } = await (await fetch("/api/push/key")).json();
+    const bytes = Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+    subscription = await registration.pushManager.getSubscription()
+      || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+    pushState("Closed-tab calls are ON.");
+    return true;
+  } catch (error) {
+    pushState("Closed-tab calls are OFF: " + error.message);
+    return false;
+  }
+}
+
+async function enablePush() {
+  if (!await subscribePush()) return;
+  pushFresh = true;
+  pushLater(Math.max(Number($("every").value) * 60, (promisedUntil - Date.now()) / 1000) + 45);
+}
+
+const postJson = (path, body) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true }).catch(() => {});
+
+function pushLater(seconds) {
+  if (!subscription || !calling) return;
+  postJson("/api/push/schedule", { subscription, seconds: Math.min(3600, Math.max(20, seconds)), every: Number($("every").value) * 60, fresh: pushFresh });
+  pushFresh = false;
+}
+
+/* The call survives a closed tab: it is kept in this browser until the task is done or stopped. */
+let voiceData = "";
+function saveSession() {
+  if (!calling || !voiceData) return;
+  try {
+    localStorage.setItem("session", JSON.stringify({ voiceData, sampleText, tune: callerTune.src, attempts, promisedUntil, history: history.slice(-12),
+      task: $("task").value, gender: $("gender").value, every: $("every").value,
+      title: $("draftTitle").textContent, kind: $("draftKind").textContent, draft: $("draftText").value, at: Date.now() }));
+  } catch { /* storage full: calls still work while the tab is open */ }
+}
+
+async function restoreSession() {
+  const saved = JSON.parse(localStorage.getItem("session") || "null");
+  if (!saved || Date.now() - saved.at > 12 * 3600000) return localStorage.removeItem("session");
+  voiceData = saved.voiceData;
+  voice = await (await fetch(voiceData)).blob();
+  ({ sampleText, history, attempts } = saved);
+  promisedUntil = saved.promisedUntil || 0;
+  if (saved.tune) callerTune.src = saved.tune;
+  $("task").value = saved.task; $("gender").value = saved.gender; $("every").value = saved.every;
+  $("draftTitle").textContent = saved.title; $("draftKind").textContent = saved.kind; $("draftText").value = saved.draft;
+  $("consent").checked = true; calling = true; event_ = saved.draft ? "callback" : "talk"; $("stop").hidden = false; ready(); voiceKept();
+  await enablePush();
+  if (new URLSearchParams(location.search).has("ring")) { show("ring"); ringer = ring(); lastRing = Date.now(); missed = setTimeout(unanswered, 60000); }
+  else { show("idle"); callLater(); }
+  window.history.replaceState(null, "", "/");
+}
+
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", ({ data }) => {
+  if (!calling || screen === "ring") return;
+  // A push while this tab is open rings it with your voice, unless it just rang, or you are working or were promised time.
+  if (data !== "click" && (screen === "timer" || Date.now() < promisedUntil || Date.now() - lastRing < 45000)) return;
+  ringBack();
+});
+
+/* Set up once: the voice stays in this browser until you ask it to be forgotten. */
+function voiceKept() {
+  $("sample").textContent = "Voice saved. Record again";
+  $("forget").hidden = false;
+}
+function saveProfile() {
+  try {
+    localStorage.setItem("profile", JSON.stringify({ voiceData, sampleText, tune: callerTune.src, gender: $("gender").value, every: $("every").value }));
+    voiceKept();
+  } catch { /* storage full: record again next time */ }
+}
+async function restoreProfile() {
+  const saved = JSON.parse(localStorage.getItem("profile") || "null");
+  if (!saved) return;
+  voiceData = saved.voiceData;
+  voice = await (await fetch(voiceData)).blob();
+  sampleText = saved.sampleText;
+  if (saved.tune) callerTune.src = saved.tune;
+  $("gender").value = saved.gender; $("every").value = saved.every; $("consent").checked = true;
+  voiceKept(); ready();
+}
+$("forget").onclick = () => {
+  stopCalls();
+  localStorage.removeItem("profile");
+  voice = null; voiceData = ""; sampleText = ""; callerTune.removeAttribute("src");
+  $("consent").checked = false; $("forget").hidden = true; $("sample").textContent = "Record my voice";
+  ready(); say("Your voice is deleted from this browser.");
+};
+
+function stopCalls() {
+  calling = false;
+  clearTimeout(callback);
+  quiet();
+  $("stop").hidden = true;
+  localStorage.removeItem("session");
+  if (subscription) postJson("/api/push/stop", { endpoint: subscription.endpoint });
+}
+
+function ringBack() {
+  const speaking = !player.paused && !player.ended && !player.error;
+  if (recorder || thinking || screen === "ring" || speaking) return callLater(1);
+  if (++attempts > MAX_CALLS) { stopCalls(); say("Future you gave up calling for now."); return; }
+  player.pause();
+  if (event_ !== "timeup") event_ = "callback";
+  show("ring");
+  ringer = ring();
+  lastRing = Date.now();
+  missed = setTimeout(unanswered, 30000);
+}
+
+// Not picked up: ring again soon, so a call comes about once in every gap you chose.
+function unanswered() {
+  quiet();
+  show("idle");
+  say("");
+  callLater(Math.max(0.5, Number($("every").value) - 0.5));
+}
+
+function notNow() {
+  quiet();
+  show("idle");
+  say("");
+  callLater();
+}
+
+$("start").onclick = () => {
+  stopCalls();
+  calling = true; attempts = 0; promisedUntil = 0; $("stop").hidden = false;
+  history = []; $("proofText").value = ""; event_ = "talk"; $("log").replaceChildren(); $("draftText").value = ""; $("go").hidden = true;
+  show("ring"); ringer = ring();
+  lastRing = Date.now(); missed = setTimeout(unanswered, 30000);
+  saveProfile(); saveSession(); // saved at once, so a closed tab can still ring
+  enablePush();
+};
+$("answer").onclick = () => { quiet(); clearTimeout(callback); show("call"); turn(event_); event_ = "callback"; };
+$("later").onclick = notNow;
+$("now").onclick = () => { clearTimeout(callback); event_ = "callback"; show("call"); turn(event_); };
+const askProof = () => { promisedUntil = 0; clearInterval(countdown); clearTimeout(callback); player.pause(); show("proof"); callLater(); };
+$("finished").onclick = askProof;
+$("submitProof").onclick = () => {
+  if (!$("proofText").value.trim()) return say("Write or paste what you did first.");
+  clearTimeout(callback); $("go").hidden = true; show("call"); turn("proof");
+};
+$("notYet").onclick = () => { show("idle"); callLater(); };
+// Typing in the draft or the proof means they are working, so the next call waits.
+$("draftText").oninput = $("proofText").oninput = () => callLater();
+restoreProfile().then(restoreSession).catch(() => { localStorage.removeItem("session"); localStorage.removeItem("profile"); });
+$("stop").onclick = () => { stopCalls(); if (screen === "ring" || screen === "idle") show("setup"); say("No more calls."); };
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("draftText").value); say("Draft copied."); }
+  catch { $("draftText").select(); say("Press Ctrl+C to copy."); }
+};
+$("talk").onclick = () => clearTimeout(callback) || toggleRecording($("talk"), 25, ({ wav }) => turn("talk", wav));
+$("hang").onclick = () => {
+  if (recorder) { recorder.onstop = null; recorder.stream.getTracks().forEach(t => t.stop()); recorder.stop(); recorder = null; $("talk").textContent = "Tap to talk"; }
+  player.pause(); say("");
+  if (calling) { show("idle"); callLater(); } else show("setup");
+};
 
 $("go").onclick = () => {
-  const end = Date.now() + 10 * 60 * 1000;
+  const total = 10 * 60, end = Date.now() + total * 1000;
   player.pause();
+  clearTimeout(callback);
+  promisedUntil = end;
+  pushLater(total + 45);
   show("timer");
   const tick = () => {
     const left = Math.max(0, Math.round((end - Date.now()) / 1000));
     $("clock").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
-    if (!left) finish("done");
+    [...$("bar").children].forEach((block, i) => block.classList.toggle("on", i < (1 - left / total) * 20));
+    if (!left) { clearInterval(countdown); $("go").hidden = true; callback = setTimeout(ringBack, 0); event_ = "timeup"; show("idle"); }
   };
   tick();
   countdown = setInterval(tick, 500);
 };
 
 function finish(event) {
+  promisedUntil = 0;
   clearInterval(countdown);
   $("go").hidden = true;
   show("call");
   turn(event);
 }
-$("done").onclick = () => finish("done");
+$("done").onclick = askProof;
 $("quit").onclick = () => finish("gave_up");
 </script>
+<script type="module" src="/world.js"></script>
 </body>
 </html>

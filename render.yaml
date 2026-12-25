@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: kal-wale-tum
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: DAILY_LIMIT
+        value: "80"
+      - key: PYTHON_VERSION
+        value: "3.12.7"
