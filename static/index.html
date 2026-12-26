@@ -41,6 +41,7 @@
   #log div { padding: 2px 0 2px 14px; border-left: 1px solid var(--amber); margin-right: 30px; animation: rise .6s ease both; }
   #log div.me { border-left: 0; border-right: 1px solid var(--dim); padding: 2px 14px 2px 0; margin: 0 0 0 30px; text-align: right; color: var(--dim); }
   .promise { border-left: 2px solid var(--blood); padding-left: 14px; color: var(--amber); font: italic 500 19px/1.4 var(--serif); }
+  label.file { display: grid; gap: 4px; font-size: 13px; color: var(--dim); }
   #pushState { font-size: 13px; color: var(--dim); }
   #draftKind { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--dim); }
   #draftText { background: #e9e3d3; color: #1c2020; font: 15px/1.7 var(--serif); font-weight: 600; border: 0; box-shadow: 0 10px 30px #000a; padding: 20px; }
@@ -86,6 +87,18 @@
         <option value="female">Future me is a woman</option>
         <option value="male">Future me is a man</option>
       </select>
+      <select id="language" aria-label="Language future you speaks">
+        <option value="hi-IN">Speaks Hinglish / Hindi</option>
+        <option value="en-IN">Speaks English</option>
+        <option value="bn-IN">Speaks বাংলা (Bengali)</option>
+        <option value="ta-IN">Speaks தமிழ் (Tamil)</option>
+        <option value="te-IN">Speaks తెలుగు (Telugu)</option>
+        <option value="kn-IN">Speaks ಕನ್ನಡ (Kannada)</option>
+        <option value="ml-IN">Speaks മലയാളം (Malayalam)</option>
+        <option value="mr-IN">Speaks मराठी (Marathi)</option>
+        <option value="gu-IN">Speaks ગુજરાતી (Gujarati)</option>
+        <option value="pa-IN">Speaks ਪੰਜਾਬੀ (Punjabi)</option>
+      </select>
       <select id="every" aria-label="How often future you calls until you finish">
         <option value="1" selected>Keep calling every 1 minute</option>
         <option value="5">Keep calling every 5 minutes</option>
@@ -123,6 +136,8 @@
       <h2>Show future you</h2>
       <p>Paste what you wrote or sent, or describe exactly what you did. "Done" is not enough.</p>
       <textarea id="proofText" rows="5" maxlength="2000" aria-label="Proof that you did it"></textarea>
+      <button id="speakProof" class="plain" type="button">Say it instead</button>
+      <label class="file">Or add a photo or PDF of your work<input type="file" id="proofFile" accept="image/jpeg,image/png,application/pdf"></label>
       <button id="submitProof" class="green">Send proof</button>
       <button id="notYet" class="plain">Not finished yet</button>
     </section>
@@ -141,6 +156,8 @@
       <h2 id="draftTitle">Draft</h2>
       <textarea id="draftText" rows="18" aria-label="Your first step"></textarea>
       <button id="copy" class="plain">Copy</button>
+      <button id="polish" class="plain" type="button">Make it better</button>
+      <button id="translate" class="plain" type="button">Translate to my language</button>
     </section>
   </div>
   <div id="status" role="status"></div>
@@ -266,6 +283,7 @@ async function turn(event, audio) {
   form.append("draft", $("draftText").value.slice(0, 8500));
   form.append("history", JSON.stringify(history.slice(-12)));
   form.append("excuses", JSON.stringify(excuses()));
+  form.append("language", $("language").value);
   $("talk").disabled = true;
   thinking = true;
   say("Future you is thinking...");
@@ -403,7 +421,7 @@ function saveSession() {
   if (!calling || !voiceData) return;
   try {
     localStorage.setItem("session", JSON.stringify({ voiceData, sampleText, tune: callerTune.src, attempts, promisedUntil, history: history.slice(-12),
-      task: $("task").value, gender: $("gender").value, every: $("every").value,
+      task: $("task").value, gender: $("gender").value, every: $("every").value, language: $("language").value,
       title: $("draftTitle").textContent, kind: $("draftKind").textContent, draft: $("draftText").value, at: Date.now() }));
   } catch { /* storage full: calls still work while the tab is open */ }
 }
@@ -416,7 +434,7 @@ async function restoreSession() {
   ({ sampleText, history, attempts } = saved);
   promisedUntil = saved.promisedUntil || 0;
   if (saved.tune) callerTune.src = saved.tune;
-  $("task").value = saved.task; $("gender").value = saved.gender; $("every").value = saved.every;
+  $("task").value = saved.task; $("gender").value = saved.gender; $("every").value = saved.every; $("language").value = saved.language || "hi-IN";
   $("draftTitle").textContent = saved.title; $("draftKind").textContent = saved.kind; $("draftText").value = saved.draft;
   $("consent").checked = true; calling = true; event_ = saved.draft ? "callback" : "talk"; $("stop").hidden = false; ready(); voiceKept();
   await enablePush();
@@ -439,7 +457,7 @@ function voiceKept() {
 }
 function saveProfile() {
   try {
-    localStorage.setItem("profile", JSON.stringify({ voiceData, sampleText, tune: callerTune.src, gender: $("gender").value, every: $("every").value }));
+    localStorage.setItem("profile", JSON.stringify({ voiceData, sampleText, tune: callerTune.src, gender: $("gender").value, every: $("every").value, language: $("language").value }));
     voiceKept();
   } catch { /* storage full: record again next time */ }
 }
@@ -450,7 +468,7 @@ async function restoreProfile() {
   voice = await (await fetch(voiceData)).blob();
   sampleText = saved.sampleText;
   if (saved.tune) callerTune.src = saved.tune;
-  $("gender").value = saved.gender; $("every").value = saved.every; $("consent").checked = true;
+  $("gender").value = saved.gender; $("every").value = saved.every; $("language").value = saved.language || "hi-IN"; $("consent").checked = true;
   voiceKept(); ready();
 }
 $("forget").onclick = () => {
@@ -520,6 +538,49 @@ $("notYet").onclick = () => { show("idle"); callLater(); };
 $("draftText").oninput = $("proofText").oninput = () => callLater();
 restoreProfile().then(restoreSession).catch(() => { localStorage.removeItem("session"); localStorage.removeItem("profile"); });
 $("stop").onclick = () => { stopCalls(); if (screen === "ring" || screen === "idle") show("setup"); say("No more calls."); };
+// Run one helper with its button locked, and show what went wrong if it fails.
+async function helper(button, message, work) {
+  button.disabled = true;
+  say(message);
+  try { await work(); }
+  catch (error) { say(error.message); }
+  finally { button.disabled = false; }
+}
+const formOf = fields => { const form = new FormData(); Object.entries(fields).forEach(([key, value]) => form.append(key, value)); return form; };
+async function rewrite(button, path, fields, message) {
+  const before = $("draftText").value;
+  await helper(button, message, async () => {
+    const { text } = await api(path, formOf(fields));
+    if ($("draftText").value !== before) return say("You edited the draft, so it was left as it is.");
+    $("draftText").value = text;
+    say("");
+    callLater();
+  });
+}
+$("polish").onclick = () => rewrite($("polish"), "/api/polish", { title: $("draftTitle").textContent, text: $("draftText").value }, "Sharpening the draft...");
+$("translate").onclick = () => rewrite($("translate"), "/api/translate", { text: $("draftText").value, language: $("language").value }, "Translating...");
+
+const addProof = text => { $("proofText").value = ($("proofText").value + "\n" + text).trim().slice(0, 2000); };
+$("speakProof").onclick = () => {
+  clearTimeout(callback);
+  toggleRecording($("speakProof"), 28, ({ wav }) => helper($("speakProof"), "Writing what you said...", async () => {
+    addProof((await api("/api/dictate", formOf({ audio: wav, language: $("language").value }))).text);
+    say("");
+    callLater();
+  }));
+};
+$("proofFile").onchange = () => {
+  const file = $("proofFile").files[0];
+  if (!file) return;
+  callLater(3);
+  helper($("proofFile"), "Reading your file...", async () => {
+    addProof((await api("/api/document", formOf({ file, language: $("language").value }))).text);
+    $("proofFile").value = "";
+    say("Read it. Now press Send proof.");
+    callLater();
+  });
+};
+
 $("copy").onclick = async () => {
   try { await navigator.clipboard.writeText($("draftText").value); say("Draft copied."); }
   catch { $("draftText").select(); say("Press Ctrl+C to copy."); }

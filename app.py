@@ -18,10 +18,11 @@ from fastapi.responses import FileResponse
 from sarvamai import SarvamAI
 
 import agent
+import features
 
 ROOT = Path(__file__).parent
 MAX_AUDIO_BYTES = 3_000_000
-MAX_REQUESTS_PER_HOUR = 30  # per visitor
+MAX_REQUESTS_PER_HOUR = 60  # per visitor
 
 env_file = ROOT / ".env"
 if env_file.exists():
@@ -82,17 +83,29 @@ def transcribe(client, audio: bytes) -> str:
     return result.transcript.strip()
 
 
-def system_prompt(task: str, gender: str, excuses: list[str]) -> str:
-    verb = "कर रही हूँ" if gender == "female" else "कर रहा हूँ"
-    past = "; ".join(excuses[-5:]) or "none yet"
-    return f"""You are the user's own future self, calling from 31 December.
-The user is avoiding this task: {task}
-You are a {gender} speaker, so use {gender} Hindi verb forms for yourself (for example "call {verb}").
+def speech_style(gender: str, language: str) -> str:
+    if language == "hi-IN":
+        verb = "कर रही हूँ" if gender == "female" else "कर रहा हूँ"
+        return f"""You are a {gender} speaker, so use {gender} Hindi verb forms for yourself (for example "call {verb}").
 
 How you talk:
 - Natural Hinglish as young Indians speak it, with plenty of English words.
 - Write Hindi words in Devanagari and English words in Latin letters. Never write Hindi in Latin letters.
-- Call the user "तुम", never "तू".
+- Call the user "तुम", never "तू"."""
+    name = features.LANGUAGES[language]
+    return f"""You are a {gender} speaker.
+
+How you talk:
+- Speak {name}, casually, the way young Indians talk, with common English words mixed in.
+- Write {name} in its own script. Address the user in a friendly, informal but respectful way.
+- Everything you say aloud must be in {name}, whatever language the task is written in."""
+
+
+def system_prompt(task: str, gender: str, excuses: list[str], language: str = "hi-IN") -> str:
+    past = "; ".join(excuses[-5:]) or "none yet"
+    return f"""You are the user's own future self, calling from 31 December.
+The user is avoiding this task: {task}
+{speech_style(gender, language)}
 - At most two short sentences. This is a phone call, so no emojis, lists or stage directions.
 - Say "thirty first December" in English.
 - Teasing, warm and a bit dramatic. Catch their excuse and turn it against them. Never insult, shame or threaten.
@@ -130,14 +143,14 @@ On the very first turn the app already introduces you and says the draft is done
 Excuses they used on earlier calls (quote one if it fits): {past}"""
 
 
-def speak(client, text: str, sample: bytes, sample_text: str, gender: str):
+def speak(client, text: str, sample: bytes, sample_text: str, gender: str, language: str = "hi-IN"):
     """Returns (base64 wav, voice used). Falls back to Bulbul if cloning fails."""
     try:
         result = client.voice_cloning.convert(
             text=text,
             ref_audio=("voice.wav", io.BytesIO(sample), "audio/wav"),
             ref_text=sample_text or None,
-            language_code="hi-IN",
+            language_code=language,
             output_audio_codec="wav",
             speech_sample_rate=24000,
             remove_background_noise=True,
@@ -145,12 +158,11 @@ def speak(client, text: str, sample: bytes, sample_text: str, gender: str):
         return result.audio_b64, "clone"
     except Exception as error:  # cloning is in beta, the call must go on
         log.warning("voice cloning failed: %s", error)
-        result = client.text_to_speech.convert(
-            text=text,
-            language_code="hi-IN",
-            model="bulbul:v4-flash",
-            speaker="ritu_hi_conversation" if gender == "female" else "kabir_hi_conversational",
-        )
+        if language == "hi-IN":
+            model, speaker = "bulbul:v4-flash", "ritu_hi_conversation" if gender == "female" else "kabir_hi_conversational"
+        else:
+            model, speaker = "bulbul:v3", "ritu" if gender == "female" else "kabir"
+        result = client.text_to_speech.convert(text=text, language_code=language, model=model, speaker=speaker)
         return result.audios[0], "bulbul"
 
 
@@ -199,9 +211,11 @@ def turn(
     proof: str = Form("", max_length=2000),
     history: str = Form("[]", max_length=8000),
     excuses: str = Form("[]", max_length=2000),
+    language: str = Form("hi-IN"),
 ):
     limit(request)
     gender = "male" if gender == "male" else "female"
+    language = known(language)
     try:
         past_turns = [
             {"role": m["role"], "content": str(m["content"])[:500]}
@@ -218,7 +232,7 @@ def turn(
     if audio and not heard:
         raise HTTPException(422, "I could not hear you. Say that again?")
 
-    finished = event == "proof" and agent.judge(client, task, proof)
+    finished = event == "proof" and features.judge_proof(client, task, proof)
     if event == "proof":
         verdict = ("It is real proof: the task is finished and the calls stop. Be proud of me."
                    if finished else
@@ -234,7 +248,7 @@ def turn(
     else:
         said = heard or "(I just picked up your call. Open the conversation.)"
 
-    prompt = system_prompt(task, gender, past_excuses)
+    prompt = system_prompt(task, gender, past_excuses, language)
     if draft:
         prompt += "\n\nThe draft on their screen right now (they may have edited it):\n" + draft
     messages = [{"role": "system", "content": prompt}]
@@ -255,8 +269,71 @@ def turn(
         asked = [part.strip() for part in re.findall(r"[^।.!?]*\?", reply)]
         reply = asked[0] if asked else ""
         verb = "रही" if gender == "female" else "रहा"
-        reply = (f"Hello, मैं future से बोल {verb} हूँ। तुमने ये काम नहीं किया, तो यहाँ मुझे भुगतना पड़ रहा है। "
-                 f"पहला step लेना hard होता है, तो वो मैंने कर दिया है, आगे का तुम कर लो। {reply}")[:700]
+        opener = (f"Hello, मैं future से बोल {verb} हूँ। तुमने ये काम नहीं किया, तो यहाँ मुझे भुगतना पड़ रहा है। "
+                  "पहला step लेना hard होता है, तो वो मैंने कर दिया है, आगे का तुम कर लो।")
+        if language != "hi-IN":
+            opener = features.translate_line(os.environ["SARVAM_API_KEY"], opener, language)
+        reply = f"{opener} {reply}"[:700]
 
-    audio_b64, voice_used = speak(client, reply, sample, sample_text[:600], gender)
+    audio_b64, voice_used = speak(client, reply, sample, sample_text[:600], gender, language)
     return {"heard": heard, "reply": reply, "audio": audio_b64, "voice": voice_used, **actions}
+
+
+def known(language: str) -> str:
+    return language if language in features.LANGUAGES else "hi-IN"
+
+
+def sarvam_call(what: str, work):
+    """Turns a failed Sarvam request into a short message for the page."""
+    try:
+        return work()
+    except HTTPException:
+        raise
+    except Exception as error:
+        log.warning("%s failed: %s", what, error)
+        raise HTTPException(502, f"{what} did not work. Try again.")
+
+
+@app.post("/api/translate")
+def translate_draft(request: Request, text: str = Form(..., max_length=9000), language: str = Form("hi-IN")):
+    limit(request)
+    client = sarvam()
+    return {"text": sarvam_call("Translation", lambda: features.translate(client, text, known(language)))}
+
+
+@app.post("/api/polish")
+def polish_draft(request: Request, title: str = Form("", max_length=200), text: str = Form(..., max_length=9000)):
+    limit(request)
+    client = sarvam()
+    better = sarvam_call("Polishing", lambda: features.polish(client, title, text))
+    if not better:
+        raise HTTPException(502, "Polishing did not work. Try again.")
+    return {"text": better[:8500]}
+
+
+@app.post("/api/dictate")
+def dictate(request: Request, audio: UploadFile = File(...), language: str = Form("hi-IN")):
+    limit(request)
+    client, data = sarvam(), read_audio(audio)
+    return {"text": sarvam_call("Dictation", lambda: features.dictate(client, data, known(language)))}
+
+
+DOCUMENT_TYPES = {b"\x89PNG": ("proof.png", "image/png"), b"\xff\xd8\xff": ("proof.jpg", "image/jpeg"),
+                  b"%PDF": ("proof.pdf", "application/pdf")}
+
+
+@app.post("/api/document")
+def document(request: Request, file: UploadFile = File(...), language: str = Form("en-IN")):
+    """Reads a photo or PDF of the finished work, to be used as proof."""
+    limit(request)
+    data = file.file.read(6_000_001)
+    if len(data) > 6_000_000:
+        raise HTTPException(413, "The file is larger than 6 MB")
+    kind = next((value for magic, value in DOCUMENT_TYPES.items() if data.startswith(magic)), None)
+    if not kind:
+        raise HTTPException(415, "Use a JPG, PNG or PDF")
+    client = sarvam()
+    text = sarvam_call("Reading the file", lambda: features.read_document(client, data, *kind, known(language)))
+    if not text.strip():
+        raise HTTPException(422, "No text found in that file")
+    return {"text": text[:1800]}
