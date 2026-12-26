@@ -22,7 +22,7 @@ TOOLS = [
         "write_draft",
         "Create or fully replace the first step of the user's task, already done for them, "
         "in whatever form fits that task. Never just advice about doing it.",
-        {"kind": {"type": "string", "enum": ["report", "form", "email", "study", "code", "talk", "checklist", "decision"]},
+        {"kind": {"type": "string", "enum": ["report", "form", "email", "study", "code", "talk", "checklist", "decision", "message"]},
          "title": {"type": "string"}, "text": {"type": "string"}},
     ),
     _tool(
@@ -34,6 +34,20 @@ TOOLS = [
         "set_callback",
         "Call the user back later. Use when they ask for time or name a time.",
         {"minutes": {"type": "integer"}},
+    ),
+    _tool(
+        "prepare_send",
+        "Put a ready-to-send email or WhatsApp message on screen. The user presses send themselves.",
+        {"channel": {"type": "string", "enum": ["email", "whatsapp"]},
+         "to": {"type": "string", "description": "Email address or phone number the user gave, else empty"},
+         "subject": {"type": "string"}, "message": {"type": "string"}},
+    ),
+    _tool(
+        "add_to_calendar",
+        "Prepare a calendar event when the user names a day or time for the task or a deadline.",
+        {"title": {"type": "string"},
+         "start": {"type": "string", "description": "Local India time as YYYY-MM-DDTHH:MM"},
+         "minutes": {"type": "integer"}},
     ),
 ]
 
@@ -76,6 +90,21 @@ def run(client, messages, first_turn: bool, user_spoke: bool):
                 "text": str(args["text"])[:8000],
             }
             result = "The draft is now on the user's screen."
+        elif name == "prepare_send" and str(args.get("message", "")).strip():
+            actions["send"] = {
+                "channel": "whatsapp" if args.get("channel") == "whatsapp" else "email",
+                "to": str(args.get("to", ""))[:120],
+                "subject": str(args.get("subject", ""))[:200],
+                "message": str(args["message"])[:3000],
+            }
+            result = "It is ready on the user's screen. They still have to press send."
+        elif name == "add_to_calendar" and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d", str(args.get("start", ""))):
+            try:
+                length = max(5, min(480, int(args.get("minutes") or 30)))
+            except (TypeError, ValueError):
+                length = 30
+            actions["event"] = {"title": str(args.get("title", "My task"))[:150], "start": args["start"], "minutes": length}
+            result = "A calendar button is on the user's screen. They still have to save it."
         elif name == "start_timer" and user_spoke:
             actions["timer"] = True
             result = "The timer button is now on the user's screen."

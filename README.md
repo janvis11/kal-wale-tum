@@ -25,8 +25,20 @@ Future you speaks Hindi (Hinglish), English, Bengali, Tamil, Telugu, Kannada, Ma
 | `write_draft` | Writes or rewrites the first step on your screen |
 | `start_timer` | Starts the 10 minute timer once you say you will do it |
 | `set_callback` | Rings you again after the time you ask for |
+| `prepare_send` | Has an email or WhatsApp message ready, one tap from sending |
+| `add_to_calendar` | Prepares a calendar event for the time you name |
 
-It does not send anything for you: you copy the draft and send it yourself.
+## Getting the task done
+
+The agent takes each task to the last button, and you press it:
+
+- Email: opens Gmail with the recipient, subject and message filled in.
+- Message: opens WhatsApp with the text written.
+- Report or assignment: downloads as a Word file.
+- Deadline or study slot: opens a filled Google Calendar event.
+- Chores and forms: a checklist you can tick.
+
+It never sends or saves anything on its own.
 
 ## Sarvam products used
 

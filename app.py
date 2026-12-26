@@ -11,6 +11,7 @@ import os
 import re
 import time
 from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -120,7 +121,8 @@ You are an agent: you do the first step for them, you do not just tell them to s
     YOUR NEXT STEP. Do not write the whole report.
   form or application (kind form): FORM; DETAILS IT WILL ASK FOR, each with a blank or an example;
     DOCUMENTS TO KEEP READY; SMALL THINGS PEOPLE MISS; FIRST FIELD TO FILL.
-  email or message (kind email): Subject line and the message.
+  email (kind email): first line "Subject: ...", then the message.
+  WhatsApp or text message (kind message): the message only.
   study (kind study): topic summary, key terms, 3 practice questions.
   code (kind code): folder layout, setup commands, a small starter file.
   call or hard talk (kind talk): opening lines and talking points.
@@ -136,6 +138,11 @@ You are an agent: you do the first step for them, you do not just tell them to s
 - Never read the draft aloud. Just say what you did and what you need.
 - When the draft is ready and they agree to finish it now, call start_timer.
 - If they want to do it later, call set_callback.
+- Get things done, not just drafted: whenever they say to send, mail, message, tell or WhatsApp
+  someone, you MUST call prepare_send (not write_draft) with the full finished message, even if a
+  draft already exists. When they name a day or time, call add_to_calendar. You cannot press send or save
+  for them, so never say it is sent or saved.
+- Right now in India it is {datetime.now(timezone(timedelta(hours=5, minutes=30))):%A %d %B %Y, %H:%M}.
 You are living with the result of them not doing it. Now and then, mention one small, believable way
 it is making your 31 December worse (a last-minute rush, a lost evening). Keep it light and a bit
 dramatic; never frighten them about health, money, family or safety.

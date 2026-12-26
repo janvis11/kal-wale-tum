@@ -42,6 +42,12 @@
   #log div.me { border-left: 0; border-right: 1px solid var(--dim); padding: 2px 14px 2px 0; margin: 0 0 0 30px; text-align: right; color: var(--dim); }
   .promise { border-left: 2px solid var(--blood); padding-left: 14px; color: var(--amber); font: italic 500 19px/1.4 var(--serif); }
   label.file { display: grid; gap: 4px; font-size: 13px; color: var(--dim); }
+  #ticks { display: grid; gap: 6px; font-size: 14px; }
+  #ticks label { display: flex; gap: 8px; align-items: flex-start; }
+  #ticks input:checked + span { text-decoration: line-through; color: var(--dim); }
+  #sendBox { display: grid; gap: 8px; }
+  #sendBox[hidden] { display: none; }
+  #sendPreview { white-space: pre-wrap; font-size: 13px; color: var(--dim); max-height: 110px; overflow-y: auto; margin: 0; }
   #pushState { font-size: 13px; color: var(--dim); }
   #draftKind { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--dim); }
   #draftText { background: #e9e3d3; color: #1c2020; font: 15px/1.7 var(--serif); font-weight: 600; border: 0; box-shadow: 0 10px 30px #000a; padding: 20px; }
@@ -155,6 +161,12 @@
       <div id="draftKind"></div>
       <h2 id="draftTitle">Draft</h2>
       <textarea id="draftText" rows="18" aria-label="Your first step"></textarea>
+      <div id="ticks"></div>
+      <div id="sendBox" hidden><p id="sendPreview"></p><button id="sendReady" class="primary" type="button"></button></div>
+      <button id="gmail" class="primary" type="button" hidden>Open in Gmail</button>
+      <button id="whatsapp" class="primary" type="button" hidden>Open in WhatsApp</button>
+      <button id="calendar" class="primary" type="button" hidden></button>
+      <button id="word" class="plain" type="button">Download as Word file</button>
       <button id="copy" class="plain">Copy</button>
       <button id="polish" class="plain" type="button">Make it better</button>
       <button id="translate" class="plain" type="button">Translate to my language</button>
@@ -301,7 +313,11 @@ async function turn(event, audio) {
       $("draftKind").textContent = result.draft.kind ? result.draft.kind + " starter" : "";
       $("draftText").value = result.draft.text;
       $("draft").hidden = false;
+      kind = result.draft.kind;
     }
+    if (result.send) prepared.send = result.send;
+    if (result.event) prepared.event = result.event;
+    if (result.draft || result.send || result.event) showActions();
     if (result.timer) $("go").hidden = false;
     say(result.voice === "bulbul" ? "Using a backup voice." : "");
     if (result.callback_minutes) {
@@ -421,7 +437,7 @@ function saveSession() {
   if (!calling || !voiceData) return;
   try {
     localStorage.setItem("session", JSON.stringify({ voiceData, sampleText, tune: callerTune.src, attempts, promisedUntil, history: history.slice(-12),
-      task: $("task").value, gender: $("gender").value, every: $("every").value, language: $("language").value,
+      task: $("task").value, gender: $("gender").value, every: $("every").value, language: $("language").value, actionKind: kind, prepared,
       title: $("draftTitle").textContent, kind: $("draftKind").textContent, draft: $("draftText").value, at: Date.now() }));
   } catch { /* storage full: calls still work while the tab is open */ }
 }
@@ -436,6 +452,7 @@ async function restoreSession() {
   if (saved.tune) callerTune.src = saved.tune;
   $("task").value = saved.task; $("gender").value = saved.gender; $("every").value = saved.every; $("language").value = saved.language || "hi-IN";
   $("draftTitle").textContent = saved.title; $("draftKind").textContent = saved.kind; $("draftText").value = saved.draft;
+  kind = saved.actionKind || ""; prepared = saved.prepared || {}; showActions();
   $("consent").checked = true; calling = true; event_ = saved.draft ? "callback" : "talk"; $("stop").hidden = false; ready(); voiceKept();
   await enablePush();
   if (new URLSearchParams(location.search).has("ring")) { show("ring"); ringer = ring(); lastRing = Date.now(); missed = setTimeout(unanswered, 60000); }
@@ -518,7 +535,7 @@ function notNow() {
 $("start").onclick = () => {
   stopCalls();
   calling = true; attempts = 0; promisedUntil = 0; $("stop").hidden = false;
-  history = []; $("proofText").value = ""; event_ = "talk"; $("log").replaceChildren(); $("draftText").value = ""; $("go").hidden = true;
+  history = []; $("proofText").value = ""; event_ = "talk"; $("log").replaceChildren(); $("draftText").value = ""; kind = ""; prepared = {}; showActions(); $("go").hidden = true;
   show("ring"); ringer = ring();
   lastRing = Date.now(); missed = setTimeout(unanswered, 30000);
   saveProfile(); saveSession(); // saved at once, so a closed tab can still ring
@@ -579,6 +596,78 @@ $("proofFile").onchange = () => {
     say("Read it. Now press Send proof.");
     callLater();
   });
+};
+
+/* ---------- finishing the task: the agent prepares, you press the last button ---------- */
+let kind = "", prepared = {};
+const openLink = url => { window.open(url, "_blank", "noopener"); callLater(3); };
+const blanksLeft = text => /\[[^\]]+\]/.test(text);
+const gmailUrl = (to, subject, body) => "https://mail.google.com/mail/?view=cm&fs=1&" + new URLSearchParams({ to, su: subject, body: body.slice(0, 5000) });
+const whatsappUrl = (to, text) => {
+  const digits = to.replace(/\D/g, "");
+  return "https://wa.me/" + (digits.length === 10 ? "91" + digits : digits.length > 10 ? digits : "") + "?text=" + encodeURIComponent(text.slice(0, 1800));
+};
+function send(channel, to, subject, body) {
+  if (blanksLeft(subject + body)) say("Fill the [blanks] before you press send.");
+  openLink(channel === "whatsapp" ? whatsappUrl(to, body) : gmailUrl(to, subject, body));
+}
+function showActions() {
+  const text = $("draftText").value;
+  $("gmail").hidden = kind !== "email" || !!prepared.send;
+  $("whatsapp").hidden = kind !== "message" || !!prepared.send;
+  $("sendBox").hidden = !prepared.send;
+  if (prepared.send) {
+    const { channel, to, subject, message } = prepared.send;
+    $("sendPreview").textContent = (to ? "To: " + to + "\n" : "") + (subject && channel === "email" ? subject + "\n" : "") + message;
+    $("sendReady").textContent = channel === "whatsapp" ? "Open in WhatsApp" : "Open in Gmail";
+  }
+  $("calendar").hidden = !prepared.event;
+  if (prepared.event) $("calendar").textContent = "Add to calendar: " + prepared.event.start.replace("T", " at ");
+  // checklists and forms can be ticked off line by line
+  const lines = ["checklist", "form"].includes(kind)
+    ? text.split("\n").map(l => l.trim()).filter(l => l && l !== l.toUpperCase()).slice(0, 20) : [];
+  $("ticks").replaceChildren(...lines.map(line => {
+    const label = document.createElement("label"), box = document.createElement("input"), words = document.createElement("span");
+    box.type = "checkbox";
+    words.textContent = line.replace(/^[-\d.)\s]+/, "");
+    box.onchange = () => {
+      const done = [...$("ticks").querySelectorAll("input:checked")].length;
+      say(done + " of " + lines.length + " done.");
+      callLater();
+    };
+    label.append(box, words);
+    return label;
+  }));
+}
+$("gmail").onclick = () => {
+  const lines = $("draftText").value.split("\n");
+  const at = lines.findIndex(l => /^subject\s*:/i.test(l.trim()));
+  const subject = at >= 0 ? lines[at].replace(/^\s*subject\s*:/i, "").trim() : $("draftTitle").textContent;
+  send("email", "", subject, lines.filter((_, i) => i !== at).join("\n").trim());
+};
+$("whatsapp").onclick = () => send("whatsapp", "", "", $("draftText").value);
+$("sendReady").onclick = () => send(prepared.send.channel, prepared.send.to, prepared.send.subject, prepared.send.message);
+$("calendar").onclick = () => {
+  const { title, start, minutes } = prepared.event;
+  const stamp = date => date.toISOString().replace(/[-:]|\.\d{3}|Z/g, "");
+  const from = new Date(start + ":00Z"), to = new Date(from.getTime() + minutes * 60000);
+  openLink("https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: title, dates: stamp(from) + "/" + stamp(to), ctz: "Asia/Kolkata" }));
+};
+$("word").onclick = () => {
+  const safe = value => value.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const body = $("draftText").value.split("\n").map(l => {
+    const line = l.trim();
+    if (!line) return "";
+    return /[A-Z]{3}/.test(line) && line === line.toUpperCase() && line.length < 60 ? `<h2>${safe(line)}</h2>` : `<p>${safe(line)}</p>`;
+  }).join("");
+  const title = $("draftTitle").textContent;
+  const file = new Blob([`\ufeff<html><head><meta charset="utf-8"></head><body style="font-family:Calibri"><h1>${safe(title)}</h1>${body}</body></html>`], { type: "application/msword" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = (title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "draft") + ".doc";
+  link.click();
+  URL.revokeObjectURL(link.href);
+  callLater(3);
 };
 
 $("copy").onclick = async () => {
