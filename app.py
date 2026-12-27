@@ -188,6 +188,11 @@ def service_worker():
     return FileResponse(ROOT / "static" / "sw.js", media_type="application/javascript")
 
 
+@app.get("/demo.mp4")
+def demo_video():
+    return FileResponse(ROOT / "static" / "demo.mp4", media_type="video/mp4")
+
+
 @app.post("/api/setup")
 def setup(request: Request, voice: UploadFile = File(...)):
     limit(request)

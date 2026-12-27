@@ -6,6 +6,8 @@ Built for the Sarvam Year-End Hackathon, track: Stop Procrastinating.
 
 ## How it works
 
+**Demo video:** https://kal-wale-tum.onrender.com/demo.mp4
+
 To try it without a microphone, press "Try with a sample voice" (a synthetic Bulbul voice), type a task and press Call.
 
 1. Record 10 to 15 seconds of your own voice (once), pick a language and type what you are putting off.
