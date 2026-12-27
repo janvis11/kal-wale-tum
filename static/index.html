@@ -87,6 +87,7 @@
       <p>Putting something off? Future you does the first step for you, then calls in your own voice to get it finished.</p>
       <div class="step"><b>1</b> Record 10 to 15 seconds, the way you normally talk.</div>
       <button id="sample" class="plain">Record my voice</button>
+      <button id="tryVoice" class="plain" type="button">No mic? Try with a sample voice</button>
       <div class="step"><b>2</b> What are you putting off?</div>
       <input type="text" id="task" maxlength="200" placeholder="Anything: report, a call, gym, taxes..." aria-label="Task you are putting off">
       <select id="gender" aria-label="Future you speaks as">
@@ -193,7 +194,8 @@ const show = id => {
   $("draft").hidden = !($("draftText").value && ["call", "timer", "idle", "proof"].includes(id));
 };
 const excuses = () => JSON.parse(localStorage.getItem("excuses") || "[]");
-const ready = () => { $("start").disabled = !(voice && $("task").value.trim() && $("consent").checked); };
+let demo = false; // a synthetic sample voice, so nothing of yours is cloned
+const ready = () => { $("start").disabled = !(voice && $("task").value.trim() && (demo || $("consent").checked)); };
 $("task").oninput = $("consent").onchange = ready;
 for (let i = 0; i < 20; i++) $("bar").append(document.createElement("i"));
 
@@ -255,24 +257,51 @@ async function api(path, body) {
   return response.json();
 }
 
+const asDataURL = blob => new Promise(done => { const reader = new FileReader(); reader.onload = () => done(reader.result); reader.readAsDataURL(blob); });
+
+async function makeTune() {
+  callerTune.removeAttribute("src");
+  const form = new FormData();
+  form.append("voice", voice, "voice.wav");
+  form.append("sample_text", sampleText);
+  form.append("gender", $("gender").value);
+  try { callerTune.src = "data:audio/wav;base64," + (await api("/api/tune", form)).audio; }
+  catch { /* without it the phone still rings with the drone */ }
+}
+
+async function useSampleVoice() {
+  $("tryVoice").disabled = true;
+  say("Getting a sample voice...");
+  try {
+    const form = new FormData();
+    form.append("gender", $("gender").value);
+    const result = await api("/api/sample-voice", form);
+    voiceData = "data:audio/wav;base64," + result.audio;
+    voice = await (await fetch(voiceData)).blob();
+    sampleText = result.sample_text;
+    demo = true;
+    await makeTune();
+    $("sample").textContent = "Record my own voice";
+    say("Sample voice ready. Type a task and press Call.");
+  } catch (error) { say(error.message); }
+  $("tryVoice").disabled = false;
+  ready();
+}
+$("tryVoice").onclick = useSampleVoice;
+$("gender").onchange = () => { if (demo) useSampleVoice(); };
+
 $("sample").onclick = () => toggleRecording($("sample"), 15, async ({ wav, seconds }) => {
-  voice = null; ready();
+  voice = null; demo = false; ready();
   if (seconds < 8) return say("Too short. Record at least 8 seconds.");
   say("Listening to your voice...");
   const form = new FormData();
   form.append("voice", wav, "voice.wav");
   sampleText = (await api("/api/setup", form)).sample_text;
   voice = wav;
-  voiceData = await new Promise(done => { const reader = new FileReader(); reader.onload = () => done(reader.result); reader.readAsDataURL(wav); });
+  voiceData = await asDataURL(wav);
   $("sample").textContent = "Voice saved. Record again";
   say("Making your caller tune...");
-  callerTune.removeAttribute("src");
-  const tuneForm = new FormData();
-  tuneForm.append("voice", wav, "voice.wav");
-  tuneForm.append("sample_text", sampleText);
-  tuneForm.append("gender", $("gender").value);
-  try { callerTune.src = "data:audio/wav;base64," + (await api("/api/tune", tuneForm)).audio; }
-  catch { /* without it the phone still rings with the drone */ }
+  await makeTune();
   say(""); saveProfile(); ready();
 });
 
@@ -437,7 +466,7 @@ let voiceData = "";
 function saveSession() {
   if (!calling || !voiceData) return;
   try {
-    localStorage.setItem("session", JSON.stringify({ voiceData, sampleText, tune: callerTune.src, attempts, promisedUntil, history: history.slice(-12),
+    localStorage.setItem("session", JSON.stringify({ voiceData, sampleText, tune: callerTune.src, attempts, promisedUntil, demo, history: history.slice(-12),
       task: $("task").value, gender: $("gender").value, every: $("every").value, language: $("language").value, actionKind: kind, prepared,
       title: $("draftTitle").textContent, kind: $("draftKind").textContent, draft: $("draftText").value, at: Date.now() }));
   } catch { /* storage full: calls still work while the tab is open */ }
@@ -454,7 +483,7 @@ async function restoreSession() {
   $("task").value = saved.task; $("gender").value = saved.gender; $("every").value = saved.every; $("language").value = saved.language || "hi-IN";
   $("draftTitle").textContent = saved.title; $("draftKind").textContent = saved.kind; $("draftText").value = saved.draft;
   kind = saved.actionKind || ""; prepared = saved.prepared || {}; showActions();
-  $("consent").checked = true; calling = true; event_ = saved.draft ? "callback" : "talk"; $("stop").hidden = false; ready(); voiceKept();
+  demo = !!saved.demo; $("consent").checked = !demo; calling = true; event_ = saved.draft ? "callback" : "talk"; $("stop").hidden = false; ready(); voiceKept();
   await enablePush();
   if (new URLSearchParams(location.search).has("ring")) { show("ring"); ringer = ring(); lastRing = Date.now(); missed = setTimeout(unanswered, 60000); }
   else { show("idle"); callLater(); }
@@ -474,6 +503,7 @@ function voiceKept() {
   $("forget").hidden = false;
 }
 function saveProfile() {
+  if (demo) return; // the sample voice is never kept as yours
   try {
     localStorage.setItem("profile", JSON.stringify({ voiceData, sampleText, tune: callerTune.src, gender: $("gender").value, every: $("every").value, language: $("language").value }));
     voiceKept();

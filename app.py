@@ -205,6 +205,26 @@ def tune(request: Request, voice: UploadFile = File(...), sample_text: str = For
     return {"audio": audio_b64}
 
 
+SAMPLE_LINE = ("Hello, ये एक sample voice है। मैं रोज़ सोचती हूँ कि आज काम जल्दी शुरू करूँगी, "
+               "फिर phone उठा लेती हूँ और शाम हो जाती है। कल से पक्का, ये वाली line तो आपने भी सुनी होगी।")
+sample_voices: dict[str, str] = {}  # one synthetic clip per gender, made once
+
+
+@app.post("/api/sample-voice")
+def sample_voice(request: Request, gender: str = Form("female")):
+    """A Bulbul voice, so the app can be tried before recording your own."""
+    limit(request)
+    gender = "male" if gender == "male" else "female"
+    text = SAMPLE_LINE if gender == "female" else (
+        SAMPLE_LINE.replace("सोचती", "सोचता").replace("करूँगी", "करूँगा").replace("लेती", "लेता"))
+    if gender not in sample_voices:
+        client = sarvam()
+        sample_voices[gender] = sarvam_call("The sample voice", lambda: client.text_to_speech.convert(
+            text=text, language_code="hi-IN", model="bulbul:v3",
+            speaker="ritu" if gender == "female" else "kabir").audios[0])
+    return {"audio": sample_voices[gender], "sample_text": text}
+
+
 @app.post("/api/turn")
 def turn(
     request: Request,

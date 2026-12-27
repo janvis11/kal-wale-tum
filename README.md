@@ -6,6 +6,8 @@ Built for the Sarvam Year-End Hackathon, track: Stop Procrastinating.
 
 ## How it works
 
+To try it without a microphone, press "Try with a sample voice" (a synthetic Bulbul voice), type a task and press Call.
+
 1. Record 10 to 15 seconds of your own voice (once), pick a language and type what you are putting off.
 2. Answer the incoming call from 31 December.
 3. The agent does the first step in the right shape for the task: a report starter, a form checklist, an email, study notes. It is on your screen before you say a word.
