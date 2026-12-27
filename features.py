@@ -7,6 +7,7 @@ from functools import lru_cache
 LANGUAGES = {
     "hi-IN": "Hindi", "en-IN": "English", "bn-IN": "Bengali", "ta-IN": "Tamil", "te-IN": "Telugu",
     "kn-IN": "Kannada", "ml-IN": "Malayalam", "mr-IN": "Marathi", "gu-IN": "Gujarati", "pa-IN": "Punjabi",
+    "od-IN": "Odia",
 }
 POLISH_MODEL = "deepseekv4.1-flash-1214"  # open-weight model on Sarvam Token Factory
 
@@ -58,10 +59,13 @@ def translate(client, text: str, target: str) -> str:
 
 
 @lru_cache(maxsize=64)
-def translate_line(client_key: str, text: str, target: str) -> str:
-    """Fixed lines are translated once and remembered."""
+def translate_line(client_key: str, text: str, target: str, gender: str) -> str:
+    """A fixed English line, translated once and remembered. Sarvam Translate keeps it informal."""
     from sarvamai import SarvamAI
-    return translate(SarvamAI(api_subscription_key=client_key), text, target)
+    return SarvamAI(api_subscription_key=client_key).text.translate(
+        input=text, source_language_code="en-IN", target_language_code=target,
+        model="sarvam-translate:v1", speaker_gender=gender.title(),
+    ).translated_text
 
 
 def dictate(client, audio: bytes, language: str) -> str:

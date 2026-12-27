@@ -278,8 +278,12 @@ def turn(
         verb = "रही" if gender == "female" else "रहा"
         opener = (f"Hello, मैं future से बोल {verb} हूँ। तुमने ये काम नहीं किया, तो यहाँ मुझे भुगतना पड़ रहा है। "
                   "पहला step लेना hard होता है, तो वो मैंने कर दिया है, आगे का तुम कर लो।")
-        if language != "hi-IN":
-            opener = features.translate_line(os.environ["SARVAM_API_KEY"], opener, language)
+        if language != "hi-IN":  # translating from plain English reads far better than from Hinglish
+            opener = ("Hello, this is me, your own self, calling you from the future. You did not do this work, "
+                      "so now I am suffering for it here. The first step is the hardest, so I have done it for you. "
+                      "You do the rest.")
+        if language not in ("hi-IN", "en-IN"):
+            opener = features.translate_line(os.environ["SARVAM_API_KEY"], opener, language, gender)
         reply = f"{opener} {reply}"[:700]
 
     audio_b64, voice_used = speak(client, reply, sample, sample_text[:600], gender, language)

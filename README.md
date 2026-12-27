@@ -16,7 +16,7 @@ Built for the Sarvam Year-End Hackathon, track: Stop Procrastinating.
 
 ## Languages
 
-Future you speaks Hindi (Hinglish), English, Bengali, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati and Punjabi, in your cloned voice. The buttons and labels on screen are in English.
+Future you speaks Hindi (Hinglish), English, Bengali, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Punjabi and Odia, in your cloned voice. The buttons and labels on screen are in English.
 
 ## The agent's tools
 
