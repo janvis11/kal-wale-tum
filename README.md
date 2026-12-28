@@ -4,11 +4,26 @@ Your future self calls you, in your own voice, until you start the thing you are
 
 Built for the Sarvam Year-End Hackathon, track: Stop Procrastinating.
 
+**Live app:** https://kal-wale-tum.onrender.com  |  **Demo video (56 s):** https://kal-wale-tum.onrender.com/demo.mp4
+
+![A call in progress: the reply on the right, with the first step already drafted](docs/screenshot.jpg)
+
+## Why this and not a reminder
+
+A reminder is easy to swipe away and leaves the hardest part, starting, to you. Here:
+
+- **It starts for you.** The first step is on screen before you say a word.
+- **It sounds like you.** The push comes from your own cloned voice, not an app.
+- **It does not take "done" for an answer.** Calls stop only on proof, or when you press Stop.
+- **It takes the task to the last button.** Gmail, WhatsApp, calendar or a Word file.
+
+## Try it in 30 seconds
+
+1. Open the live app (the free server can take up to a minute to wake).
+2. Press "Try with a sample voice" (a synthetic Bulbul voice, no microphone needed).
+3. Tap an example task and press "Call me from the future".
+
 ## How it works
-
-**Demo video:** https://kal-wale-tum.onrender.com/demo.mp4
-
-To try it without a microphone, press "Try with a sample voice" (a synthetic Bulbul voice), type a task and press Call.
 
 1. Record 10 to 15 seconds of your own voice (once), pick a language and type what you are putting off.
 2. Answer the incoming call from 31 December.
@@ -51,7 +66,7 @@ It never sends or saves anything on its own.
 | Sarvam 105B | The agent: tool calling, drafts, what future you says | `agent.py` |
 | Voice cloning (Content Studio) | Future you speaks in your voice | `app.py` |
 | Saaras v4 | Understanding what you say on the call | `app.py` |
-| Bulbul | Backup voice if cloning fails | `app.py` |
+| Bulbul | The sample voice, and the backup if cloning fails | `app.py` |
 | Sarvam Prism | Deciding whether your proof shows finished work | `features.py` |
 | Document AI | Reading a photo or PDF of your work | `features.py` |
 | Mayura (Translate) | Translating your draft and the opening line | `features.py` |

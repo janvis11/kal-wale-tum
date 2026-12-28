@@ -49,6 +49,8 @@
   #sendBox[hidden] { display: none; }
   #sendPreview { white-space: pre-wrap; font-size: 13px; color: var(--dim); max-height: 110px; overflow-y: auto; margin: 0; }
   #pushState { font-size: 13px; color: var(--dim); }
+  #examples { display: flex; flex-wrap: wrap; gap: 6px; }
+  #examples button { padding: 6px 10px; font-size: 12px; letter-spacing: .02em; text-transform: none; color: var(--dim); }
   #draftKind { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--dim); }
   #draftText { background: #e9e3d3; color: #1c2020; font: 15px/1.7 var(--serif); font-weight: 600; border: 0; box-shadow: 0 10px 30px #000a; padding: 20px; }
   #clock { font: 500 76px var(--serif); text-align: center; font-variant-numeric: tabular-nums; }
@@ -57,7 +59,7 @@
   #stop { display: block; margin: 8px auto 0; }
   #stop[hidden] { display: none; }
   @media (max-width: 820px) { main { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 18px 14px; align-content: start; }
-    #stage { height: 46vh; } }
+    #stage { height: 38vh; } h1 { letter-spacing: .2em; } }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
   @media (min-width: 821px) {
     body { overflow: hidden; }
@@ -66,10 +68,14 @@
     main > div:last-child { display: flex; flex-direction: column; justify-content: safe center; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8fb3ad44 transparent; }
     .console, #status, #stop { flex-shrink: 0; }
     .console { padding: 18px 22px; }
-    .console section { gap: 10px; }
+    .console section { gap: 8px; }
+    #examples button { padding: 4px 8px; }
     input[type=text], select { padding: 8px 2px; }
     button { padding: 11px; }
     #draftText { height: 38vh; }
+  }
+  @media (min-width: 821px) and (max-height: 700px) {
+    #setup > p { display: none; }
     #status { margin-top: 8px; }
   }
 </style>
@@ -90,6 +96,11 @@
       <button id="tryVoice" class="plain" type="button">No mic? Try with a sample voice</button>
       <div class="step"><b>2</b> What are you putting off?</div>
       <input type="text" id="task" maxlength="200" placeholder="Anything: report, a call, gym, taxes..." aria-label="Task you are putting off">
+      <div id="examples" aria-label="Example tasks">
+        <button type="button" data-task="Email my professor about the late report">Email professor</button>
+        <button type="button" data-task="Fill the scholarship form">Scholarship form</button>
+        <button type="button" data-task="Go to the gym today">Go to the gym</button>
+      </div>
       <select id="gender" aria-label="Future you speaks as">
         <option value="female">Future me is a woman</option>
         <option value="male">Future me is a man</option>
@@ -197,6 +208,7 @@ const excuses = () => JSON.parse(localStorage.getItem("excuses") || "[]");
 let demo = false; // a synthetic sample voice, so nothing of yours is cloned
 const ready = () => { $("start").disabled = !(voice && $("task").value.trim() && (demo || $("consent").checked)); };
 $("task").oninput = $("consent").onchange = ready;
+$("examples").onclick = ({ target }) => { if (target.tagName === "BUTTON") { $("task").value = target.dataset.task; ready(); } };
 for (let i = 0; i < 20; i++) $("bar").append(document.createElement("i"));
 
 // Browsers record webm or mp4, so convert to mono 16-bit WAV with a steady volume.
