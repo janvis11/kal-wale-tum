@@ -1,0 +1,11 @@
+# The free server sleeps when idle, which would delay the first visitor and the closed-tab calls.
+name: keep the demo awake
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS -m 120 -o /dev/null https://kal-wale-tum.onrender.com/

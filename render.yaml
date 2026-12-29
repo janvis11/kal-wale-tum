@@ -11,6 +11,6 @@ services:
       - key: VAPID_PRIVATE_KEY
         sync: false
       - key: DAILY_LIMIT
-        value: "80"
+        value: "400"
       - key: PYTHON_VERSION
         value: "3.12.7"

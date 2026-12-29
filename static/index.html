@@ -141,6 +141,7 @@
       <div id="log" aria-live="polite"></div>
       <button id="talk">Tap to talk</button>
       <button id="go" class="green" hidden>Start my 10 minutes</button>
+      <button id="showProof" type="button">I finished it, check my proof</button>
       <button id="hang" class="plain">End call</button>
     </section>
 
@@ -367,7 +368,11 @@ async function turn(event, audio) {
       say(`Okay. Future you stays quiet for ${result.callback_minutes} min, then calls again.`);
     }
     // Silence after this turn means another call. Finishing the task ends the calls.
-    if (result.finished) { stopCalls(); say("Done, and proven. Future you says thank you."); }
+    if (result.finished) {
+      stopCalls(); say("Done, and proven. Future you says thank you.");
+      addLine("✓ Done, and proven. The calls have stopped.", false); // seen on a phone, where the status is below the fold
+      $("showProof").hidden = true;
+    }
     else if (screen !== "timer") callLater(result.callback_minutes);
     player.src = "data:audio/wav;base64," + result.audio;
     await player.play().catch(() => say("Tap the page to allow sound."));
@@ -577,7 +582,7 @@ function notNow() {
 
 $("start").onclick = () => {
   stopCalls();
-  calling = true; attempts = 0; promisedUntil = 0; $("stop").hidden = false;
+  calling = true; attempts = 0; promisedUntil = 0; $("stop").hidden = false; $("showProof").hidden = false;
   history = []; $("proofText").value = ""; event_ = "talk"; $("log").replaceChildren(); $("draftText").value = ""; kind = ""; prepared = {}; showActions(); $("go").hidden = true;
   show("ring"); ringer = ring();
   lastRing = Date.now(); missed = setTimeout(unanswered, 30000);
@@ -588,7 +593,7 @@ $("answer").onclick = () => { quiet(); clearTimeout(callback); show("call"); tur
 $("later").onclick = notNow;
 $("now").onclick = () => { clearTimeout(callback); event_ = "callback"; show("call"); turn(event_); };
 const askProof = () => { promisedUntil = 0; clearInterval(countdown); clearTimeout(callback); player.pause(); show("proof"); callLater(); };
-$("finished").onclick = askProof;
+$("finished").onclick = $("showProof").onclick = askProof;
 $("submitProof").onclick = () => {
   if (!$("proofText").value.trim()) return say("Write or paste what you did first.");
   clearTimeout(callback); $("go").hidden = true; show("call"); turn("proof");

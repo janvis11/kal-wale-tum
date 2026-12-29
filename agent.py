@@ -73,14 +73,17 @@ def promised_minutes(said: str):
     return max(1, min(30, int(value) if value.isdigit() else NUMBERS[value]))
 
 
-def run(client, messages, first_turn: bool, user_spoke: bool):
+def run(client, messages, first_turn: bool, user_spoke: bool, can_act: bool = True):
     """One turn of the agent. Returns (spoken line, actions for the app to carry out)."""
     request = {"model": MODEL, "messages": messages, "tools": TOOLS, "max_tokens": 2500}
     if first_turn:  # the first step is always done before future you says anything
         request["tool_choice"] = {"type": "function", "function": {"name": "write_draft"}}
+    elif not can_act:  # judging proof: nothing new to prepare, only something to say
+        request["tool_choice"] = "none"
     message = client.chat.completions(**request).choices[0].message
 
     actions, calls, results = {}, [], []
+    promise = promised_minutes(messages[-1]["content"]) if user_spoke else None
     for call in message.tool_calls or []:
         name, args, result = call.function.name, _arguments(call), "Done."
         if name == "write_draft" and str(args.get("text", "")).strip():
@@ -95,7 +98,8 @@ def run(client, messages, first_turn: bool, user_spoke: bool):
                 "channel": "whatsapp" if args.get("channel") == "whatsapp" else "email",
                 "to": str(args.get("to", ""))[:120],
                 "subject": str(args.get("subject", ""))[:200],
-                "message": str(args["message"])[:3000],
+                # the subject has its own field, so it is not repeated at the top of the message
+                "message": re.sub(r"^\s*subject\s*:[^\n]*\n+", "", str(args["message"]), flags=re.I)[:3000],
             }
             result = "It is ready on the user's screen. They still have to press send."
         elif name == "add_to_calendar" and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d", str(args.get("start", ""))):
@@ -105,9 +109,9 @@ def run(client, messages, first_turn: bool, user_spoke: bool):
                 length = 30
             actions["event"] = {"title": str(args.get("title", "My task"))[:150], "start": args["start"], "minutes": length}
             result = "A calendar button is on the user's screen. They still have to save it."
-        elif name == "start_timer" and user_spoke:
+        elif name == "start_timer" and user_spoke and not promise:
             actions["timer"] = True
-            result = "The timer button is now on the user's screen."
+            result = "A start button is on the user's screen. The timer has NOT started: ask them to press it."
         elif name == "set_callback":
             try:
                 actions["callback_minutes"] = max(1, min(30, int(args.get("minutes", 10))))
@@ -127,8 +131,6 @@ def run(client, messages, first_turn: bool, user_spoke: bool):
             model=MODEL, messages=follow_up, tools=TOOLS, tool_choice="none", max_tokens=200
         )
         reply = (response.choices[0].message.content or "").strip()
-    if user_spoke and "callback_minutes" not in actions and "timer" not in actions:
-        minutes = promised_minutes(messages[-1]["content"])
-        if minutes:  # the promise must hold even if the model forgot the tool
-            actions["callback_minutes"] = minutes
+    if promise and "callback_minutes" not in actions:  # it must hold even if the model forgot the tool
+        actions["callback_minutes"] = promise
     return reply[:500], actions

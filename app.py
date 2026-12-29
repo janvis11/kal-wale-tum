@@ -33,7 +33,7 @@ if env_file.exists():
             os.environ.setdefault(name.strip(), value.strip().strip("\"'"))
 
 # Whole app, per day. Protects the API credits on a public link.
-DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "80"))
+DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "400"))
 
 import push  # noqa: E402  (needs .env loaded first)
 
@@ -131,7 +131,7 @@ You are an agent: you do the first step for them, you do not just tell them to s
   You cannot browse, install or submit anything. Never say you did: give the steps instead, and mark
   facts, fees and dates that must be checked with "(check)". Never invent sources or links.
   If the task is too vague to draft, give your best guess and ask what they meant.
-  No markdown symbols like ** or #.
+  No markdown symbols like ** or #. The draft holds only the work itself, nothing about 31 December.
   Write it in the language that suits its reader (a professor or boss usually gets English).
   Never invent names, dates, figures or reasons: put them in [square brackets].
 - After drafting, ask for ONE missing detail that only they know, and rewrite the draft with it.
@@ -294,7 +294,7 @@ def turn(
     messages += past_turns + [{"role": "user", "content": said}]
 
     reply, actions = agent.run(
-        client, messages, first_turn=not past_turns and not draft, user_spoke=bool(heard),
+        client, messages, first_turn=not past_turns and not draft, user_spoke=bool(heard), can_act=event != "proof",
     )
     if not reply:
         raise HTTPException(502, "No reply from the model, try again")

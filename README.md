@@ -74,6 +74,17 @@ It never sends or saves anything on its own.
 | Dictate | Speaking your proof instead of typing it | `features.py` |
 | Token Factory | "Make it better": a second pass by an open-weight model | `features.py` |
 
+## Checks that do not trust the model
+
+- A time you promise ("5 minute mein") always sets the callback, even if the model forgets the tool.
+- While judging proof the agent has no tools, so it cannot prepare anything new or talk you into "almost done".
+- Proof with unfilled [blanks] or only a few words is rejected before any model sees it.
+- Nothing is sent or saved by the app: you press the last button.
+
+```powershell
+python -m unittest discover tests
+```
+
 ## Run it
 
 You need Python 3.11 or newer and a Sarvam API key.
