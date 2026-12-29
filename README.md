@@ -4,7 +4,7 @@ Your future self calls you, in your own voice, until you start the thing you are
 
 Built for the Sarvam Year-End Hackathon, track: Stop Procrastinating.
 
-**Live app:** https://kal-wale-tum.onrender.com  |  **Demo video (56 s):** https://kal-wale-tum.onrender.com/demo.mp4
+**Live app:** https://kal-wale-tum.onrender.com  |  **Demo video (56 s):** https://kal-wale-tum.onrender.com/demo.mp4  |  **Same demo in Tamil:** https://kal-wale-tum.onrender.com/demo-ta.mp4
 
 ![A call in progress: the reply on the right, with the first step already drafted](docs/screenshot.jpg)
 
@@ -65,11 +65,12 @@ It never sends or saves anything on its own.
 |---|---|---|
 | Sarvam 105B | The agent: tool calling, drafts, what future you says | `agent.py` |
 | Voice cloning (Content Studio) | Future you speaks in your voice | `app.py` |
+| Dubbing (Content Studio) | The demo video dubbed into Tamil | `dub.py` |
 | Saaras v4 | Understanding what you say on the call | `app.py` |
 | Bulbul | The sample voice, and the backup if cloning fails | `app.py` |
 | Sarvam Prism | Deciding whether your proof shows finished work | `features.py` |
 | Document AI | Reading a photo or PDF of your work | `features.py` |
-| Mayura (Translate) | Translating your draft and the opening line | `features.py` |
+| Mayura / Sarvam Translate | Mayura translates your draft, Sarvam Translate the opening line | `features.py` |
 | Dictate | Speaking your proof instead of typing it | `features.py` |
 | Token Factory | "Make it better": a second pass by an open-weight model | `features.py` |
 

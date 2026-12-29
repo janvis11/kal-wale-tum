@@ -193,6 +193,11 @@ def demo_video():
     return FileResponse(ROOT / "static" / "demo.mp4", media_type="video/mp4")
 
 
+@app.get("/demo-ta.mp4")
+def demo_video_tamil():
+    return FileResponse(ROOT / "static" / "demo-ta.mp4", media_type="video/mp4")
+
+
 @app.post("/api/setup")
 def setup(request: Request, voice: UploadFile = File(...)):
     limit(request)
