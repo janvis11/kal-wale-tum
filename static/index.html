@@ -339,7 +339,7 @@ async function turn(event, audio) {
   form.append("history", JSON.stringify(history.slice(-12)));
   form.append("excuses", JSON.stringify(excuses()));
   form.append("language", $("language").value);
-  $("talk").disabled = true;
+  $("talk").disabled = $("showProof").disabled = true; // one turn at a time
   thinking = true;
   say("Future you is thinking...");
   try {
@@ -375,12 +375,13 @@ async function turn(event, audio) {
     }
     else if (screen !== "timer") callLater(result.callback_minutes);
     player.src = "data:audio/wav;base64," + result.audio;
-    await player.play().catch(() => say("Tap the page to allow sound."));
+    // nothing is said after "End call"
+    if (screen === "call") await player.play().catch(() => say("Tap the page to allow sound."));
   } catch (error) {
     say(error.message);
   } finally {
     thinking = false;
-    $("talk").disabled = false;
+    $("talk").disabled = $("showProof").disabled = false;
   }
 }
 

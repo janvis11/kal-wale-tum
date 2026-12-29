@@ -313,7 +313,10 @@ def turn(
                       "so now I am suffering for it here. The first step is the hardest, so I have done it for you. "
                       "You do the rest.")
         if language not in ("hi-IN", "en-IN"):
-            opener = features.translate_line(os.environ["SARVAM_API_KEY"], opener, language, gender)
+            try:
+                opener = features.translate_line(os.environ["SARVAM_API_KEY"], opener, language, gender)
+            except Exception as error:  # an English opening beats a dropped call
+                log.warning("opener translation failed: %s", error)
         reply = f"{opener} {reply}"[:700]
 
     audio_b64, voice_used = speak(client, reply, sample, sample_text[:600], gender, language)
